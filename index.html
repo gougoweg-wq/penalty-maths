@@ -70,28 +70,34 @@ body{margin:0;font-family:"Comic Sans MS","Chalkboard SE","Trebuchet MS",sans-se
 .big{font-size:44px;font-family:inherit;font-weight:bold;padding:18px 50px;border:none;border-radius:24px;background:#22c55e;color:#fff;cursor:pointer;box-shadow:0 8px 0 #15803d;margin-top:20px}
 .hidden{display:none!important}
 #confetti{position:fixed;inset:0;pointer-events:none;z-index:60}
+#muteBtn{position:fixed;top:6px;right:190px;z-index:50;font-size:24px;padding:8px 16px;border:none;border-radius:14px;background:#e0f2fe;color:#1e293b;font-weight:bold;cursor:pointer;box-shadow:0 4px 0 #0284c7;font-family:inherit}
+#combo{font-size:26px;font-weight:bold;color:#fde047;min-width:130px;text-align:right}
+#combo.bump{animation:bump .4s}@keyframes bump{40%{transform:scale(1.35)}}
+#score{font-size:26px;font-weight:bold}
+.menuBox{background:rgba(255,255,255,.1);border-radius:28px;padding:18px 26px;max-width:980px}
+.chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:8px 0 14px}
+.chip{font-size:26px;font-weight:bold;font-family:inherit;padding:10px 20px;border-radius:999px;border:3px solid rgba(255,255,255,.5);background:transparent;color:#fff;cursor:pointer}
+.chip.on{background:#facc15;color:#1e293b;border-color:#facc15;box-shadow:0 4px 0 #a16207}
+.lbl{font-size:24px;opacity:.85;margin-top:6px}
+.big.alt{background:#38bdf8;box-shadow:0 8px 0 #0369a1}
+.big.gray{background:#64748b;box-shadow:0 8px 0 #334155}
+.btnRow{display:flex;gap:18px;flex-wrap:wrap;justify-content:center}
+.float{position:absolute;font-size:42px;font-weight:bold;color:#fde047;-webkit-text-stroke:2px #7c2d12;z-index:9;pointer-events:none;animation:floatUp 1.1s ease-out forwards}
+@keyframes floatUp{to{transform:translateY(-110px);opacity:0}}
+#qText.arith{font-size:64px;text-align:center;font-weight:bold;letter-spacing:2px}
 </style>
 </head>
 <body>
 <script>
-// ===== PROBLEMS: add more here. sum = the number sentence, expect = answer (checked by code) =====
-const PROBLEMS = [
-  {text:"Alex has 46 football cards. He gets 27 more. How many cards does he have now?", sum:[46,"+",27], expect:73},
-  {text:"There are 39 blocks. Steve adds 45 more. How many blocks are there now?", sum:[39,"+",45], expect:84},
-  {text:"There are 92 sweets. 38 are eaten. How many sweets are left?", sum:[92,"-",38], expect:54},
-  {text:"74 children are at the park. 28 go home. How many children stay?", sum:[74,"-",28], expect:46},
-  {text:"There are 65 apples. 29 are sold. How many apples are left?", sum:[65,"-",29], expect:36},
-  {text:"Alex has 36 stickers. He gets 9, then 20 more. How many stickers now?", sum:[36,"+",9,"+",20], expect:65},
-  {text:"A team scores 58 goals. Then they score 6 more. How many goals altogether?", sum:[58,"+",6], expect:64},
-  {text:"There are 52 balls in a box. 8 roll away. How many balls are left?", sum:[52,"-",8], expect:44},
-];
-const TIME_LIMIT = 60;   // seconds per problem
+// ===== PROBLEMS are generated (see makeProblem below). Topics: word problems (original), + − × ÷ mixed =====
+const ROUND = 8;          // penalties per match
+const TIME_LIMIT = 75;   // seconds before a friendly hint (no penalty)
 const TARGET_SPEED = 0.6; // how fast the number targets move (0 = still)
 const RUN_TIME = 8;       // seconds of dribbling past defenders before each penalty
 </script>
 
-<button id="pauseBtn">⏸ Pause</button>
-<div id="top"><span>⚽ Alexander's Penalty Maths</span><span class="grow"></span><span id="level"></span><span id="stars">⭐ 0</span><span style="width:150px"></span></div>
+<button id="muteBtn" title="Sound on/off">🔇 Sound</button><button id="pauseBtn" title="Pause (P / Esc)">⏸ Pause</button>
+<div id="top"><span>⚽ Alexander's Penalty Maths</span><span class="grow"></span><span id="level"></span><span id="combo"></span><span id="score">🏅 0</span><span id="stars">⭐ 0</span><span style="width:330px"></span></div>
 <div id="card"><div style="flex:1"><div id="qText"></div><div id="hint"></div></div><button id="speakBtn" title="Read it to me">🔊</button></div>
 <div id="timerWrap"><div id="timer"></div></div>
 <div id="pitch">
@@ -106,17 +112,71 @@ const RUN_TIME = 8;       // seconds of dribbling past defenders before each pen
 
 <div id="startScreen" class="overlay">
   <h1>Hi Alexander! ⚽</h1>
-  <p>Dribble past the defenders – move the mouse ⬅️ ➡️<br>Then it's a penalty! Read the problem and <b>kick the ball at the right number</b>.</p>
-  <button class="big" id="startBtn">▶ Start!</button>
+  <p>Dribble past the defenders – move the mouse ⬅️ ➡️ – then <b>kick the ball at the right number</b>!</p>
+  <div class="menuBox">
+    <div class="lbl">Topic</div><div class="chips" id="topicChips"></div>
+    <div class="lbl">Difficulty</div><div class="chips" id="levelChips"></div>
+  </div>
+  <button class="big" id="startBtn">▶ Kick off!</button>
 </div>
-<div id="pauseScreen" class="overlay hidden"><h1>⏸ Paused</h1><p>Take a break!</p><button class="big" id="resumeBtn">▶ Resume</button></div>
-<div id="endScreen" class="overlay hidden"><h1>🏆 You did it, Alexander! 🏆</h1><p id="endStars"></p><p>You are a maths champion!</p><button class="big" id="againBtn">🔁 Play again</button></div>
+<div id="pauseScreen" class="overlay hidden"><h1>⏸ Paused</h1><p>Take a break!</p><div class="btnRow"><button class="big" id="resumeBtn">▶ Resume</button><button class="big gray" id="menuBtn">🏠 Menu</button></div></div>
+<div id="endScreen" class="overlay hidden"><h1>🏆 You did it, Alexander! 🏆</h1><p id="endStars"></p><p id="endInfo">You are a maths champion!</p><div class="btnRow"><button class="big" id="harderBtn">⬆ Harder!</button><button class="big alt" id="againBtn">🔁 Play again</button><button class="big gray" id="endMenuBtn">🏠 Menu</button></div></div>
 <canvas id="confetti"></canvas>
 
 <script>
 const $ = id => document.getElementById(id);
 const calc = s => { let r = s[0]; for (let i = 1; i < s.length; i += 2) r = s[i] === "+" ? r + s[i+1] : r - s[i+1]; return r; };
-PROBLEMS.forEach((p, i) => { if (calc(p.sum) !== p.expect) console.error("Problem " + (i+1) + " answer mismatch: " + calc(p.sum) + " vs " + p.expect); });
+// ---- problem generator (procedural) ----
+//#GEN-START
+const RND = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const TOPICS = [["word","📖 Word problems"],["add","➕ Addition"],["sub","➖ Subtraction"],["mul","✖️ Multiplication"],["div","➗ Division"],["mix","🔀 Mixed"]];
+const LEVELS = ["😊 Easy","💪 Medium","🔥 Hard"];
+const WMAX = [20, 99, 999];
+const NAMES = ["Alex","Steve","Mia","Sam","Leo","Ella"];
+const THINGS = ["football cards","stickers","sweets","blocks","marbles","apples","goals","coins"];
+function wordProblem(lv) {
+  const m = WMAX[lv], who = pick(NAMES), th = pick(THINGS), k = RND(0, 2);
+  if (k === 0) { const a = RND(Math.ceil(m/4), m), b = RND(2, Math.max(3, m - a)); return {text:`${who} has ${a} ${th}. ${who} gets ${b} more. How many ${th} now?`, sum:[a,"+",b]}; }
+  if (k === 1) { const a = RND(Math.ceil(m/3), m), b = RND(2, a - 1); return {text:`There are ${a} ${th}. ${b} are given away. How many ${th} are left?`, sum:[a,"-",b]}; }
+  const a = RND(2, Math.ceil(m/2)), b = RND(2, Math.ceil(m/4)), c = RND(2, Math.ceil(m/4));
+  return {text:`${who} has ${a} ${th}, gets ${b}, then ${c} more. How many ${th} altogether?`, sum:[a,"+",b,"+",c]};
+}
+const TAB = [5, 10, 12];
+function arith(t, lv) {
+  if (t === "mix") t = pick(["add","sub","mul","div"]);
+  const m = [10, 50, 500][lv], T = TAB[lv];
+  let x, y, a, q;
+  if (t === "add") { x = RND(1, m); y = RND(1, m); a = x + y; q = `${x} + ${y}`; }
+  else if (t === "sub") { x = RND(2, m*2); y = RND(1, x - 1); a = x - y; q = `${x} − ${y}`; }
+  else if (t === "mul") { x = RND(2, T); y = lv === 2 ? RND(3, 25) : RND(2, T); a = x * y; q = `${x} × ${y}`; }
+  else { y = RND(2, T); a = lv === 2 ? RND(3, 25) : RND(2, T); x = a * y; q = `${x} ÷ ${y}`; }
+  return {text: q + " = ?", arith: true, expect: a};
+}
+function makeProblem(topic, lv) {
+  if (topic !== "word") return arith(topic, lv);
+  const p = wordProblem(lv); p.expect = calc(p.sum); return p;
+}
+//#GEN-END
+let topic = localStorage.getItem("pm-topic") || "word", lvl = +(localStorage.getItem("pm-level") || 1);
+if (!TOPICS.some(t => t[0] === topic)) topic = "word";
+let PROBLEMS = [], score = 0, combo = 0, bestCombo = 0, firstTry = true;
+let soundOn = localStorage.getItem("mg-sound") === "1";
+function chips(box, items, cur, set) {
+  box.innerHTML = "";
+  items.forEach(([v, label]) => { const b = document.createElement("button"); b.className = "chip" + (v === cur ? " on" : ""); b.textContent = label;
+    b.onclick = () => { set(v); chips(box, items, v, set); }; box.appendChild(b); });
+}
+function drawMenu() {
+  chips($("topicChips"), TOPICS, topic, v => { topic = v; localStorage.setItem("pm-topic", v); });
+  chips($("levelChips"), LEVELS.map((l, i) => [i, l]), lvl, v => { lvl = v; localStorage.setItem("pm-level", v); });
+}
+function newMatch() {
+  PROBLEMS = Array.from({length: ROUND}, () => makeProblem(topic, lvl));
+  idx = 0; stars = 0; score = 0; combo = 0; bestCombo = 0;
+  $("stars").textContent = "⭐ 0"; $("score").textContent = "🏅 0"; $("combo").textContent = "";
+}
+function drawSound() { $("muteBtn").textContent = soundOn ? "🔊 Sound" : "🔇 Sound"; }
 $("crowd").textContent = "🙂😃🥳😀🤩😄🙂😃🥳😀🤩😄".repeat(6);
 
 let idx = 0, stars = 0, timeLeft = TIME_LIMIT, paused = false, busy = true, targets = [], clock = 0;
@@ -125,6 +185,7 @@ let phase = "start", dist = 0, defs = [], spawnT = 0, mouseX = 50, heroX = 50, s
 // ---- sound ----
 let ac;
 function tone(f, t0, dur, type="square", f2) {
+  if (!soundOn) return;
   ac = ac || new (window.AudioContext || window.webkitAudioContext)();
   const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + t0;
   o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
@@ -137,8 +198,8 @@ const sndSave = () => tone(500, 0, .7, "sine", 70);
 const sndWin = () => [523,523,659,784,659,784,1047].forEach((f,i) => tone(f, i*.15, .3, "triangle"));
 
 // ---- speech ----
-function speak(t) {
-  if (!("speechSynthesis" in window)) return;
+function speak(t, force) {
+  if (!("speechSynthesis" in window) || (!soundOn && !force)) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(t);
   u.lang = "en-GB"; u.rate = .85;
@@ -166,18 +227,19 @@ function big(text) { const b = $("bigText"); b.textContent = text; b.classList.a
 function resetBall() { const b = $("ball"); b.classList.remove("fly"); b.style.transform = ""; b.style.left = "50%"; b.style.top = "86%"; }
 
 // ---- run phase: dribble past defenders ----
+const elHero = $("hero"), elBall = $("ball"), elPitch = $("pitch");
 function startRun() {
   phase = "run"; busy = true; dist = 0; spawnT = 0; stun = 0;
   targets.forEach(t => t.el.remove()); targets = [];
   defs.forEach(d => d.el.remove()); defs = [];
   $("pitch").classList.add("running"); $("hero").classList.add("run");
   $("level").textContent = `Run ${idx+1} of ${PROBLEMS.length}`;
-  $("qText").textContent = "🏃 Dribble past the defenders! Move the mouse ⬅️ ➡️";
+  $("qText").textContent = "🏃 Dribble past the defenders! Move the mouse ⬅️ ➡️"; $("qText").classList.remove("arith");
   $("hint").style.display = "none";
   say("Let's go! 🏃", 1200);
 }
 function runStep(dt) {
-  const hero = $("hero"), ball = $("ball"), pitch = $("pitch");
+  const hero = elHero, ball = elBall, pitch = elPitch;
   if (stun > 0) stun -= dt; else heroX += (mouseX - heroX) * Math.min(1, dt * 8);
   heroX = Math.max(6, Math.min(94, heroX));
   hero.style.left = `calc(${heroX}% - 35px)`;
@@ -185,7 +247,7 @@ function runStep(dt) {
   const speed = stun > 0 ? .3 : 1;
   dist += dt * speed / RUN_TIME;
   pitch.style.backgroundPositionY = (clock * 240 % 120) + "px";
-  $("timer").style.width = Math.min(100, dist * 100) + "%"; $("timer").style.background = "#38bdf8";
+  elTimer.style.width = Math.min(100, dist * 100) + "%"; elTimer.style.background = "#38bdf8";
   spawnT -= dt;
   if (spawnT <= 0 && dist < .9) {
     spawnT = .75;
@@ -216,12 +278,13 @@ $("pitch").addEventListener("mousemove", e => { const r = $("pitch").getBounding
 addEventListener("keydown", e => { if (e.key === "ArrowLeft") mouseX = heroX - 15; if (e.key === "ArrowRight") mouseX = heroX + 15; });
 
 function show() {
+  if (phase === "start") return;
   const p = PROBLEMS[idx];
   phase = "kick"; $("pitch").classList.remove("running");
   $("hero").classList.remove("run"); $("hero").style.left = "";
   $("level").textContent = `Penalty ${idx+1} of ${PROBLEMS.length}`;
-  $("qText").textContent = p.text;
-  $("hint").style.display = "none";
+  $("qText").textContent = p.text; $("qText").classList.toggle("arith", !!p.arith);
+  $("hint").style.display = "none"; firstTry = true;
   targets.forEach(t => t.el.remove());
   // 4 slots in the goal: top-left, top-right, bottom-left, bottom-right; each slides slowly
   const slots = [[30,30],[70,30],[30,52],[70,52]];
@@ -237,6 +300,8 @@ function show() {
   say("Read it, then kick! ⚽");
 }
 
+function floatText(txt, x, y) { const f = document.createElement("div"); f.className = "float"; f.textContent = txt; f.style.left = x; f.style.top = y; elPitch.appendChild(f); setTimeout(() => f.remove(), 1200); }
+function drawCombo() { const c = $("combo"); c.textContent = combo >= 2 ? "🔥 x" + combo : ""; c.classList.remove("bump"); void c.offsetWidth; if (combo >= 2) c.classList.add("bump"); }
 function keeperTo(x, y, rot=0) { const k = $("keeper"); k.style.left = x + "%"; k.style.top = (y - 12) + "%"; k.style.transform = `rotate(${rot}deg)`; }
 
 function kick(t) {
@@ -252,7 +317,11 @@ function kick(t) {
     setTimeout(() => {
       t.el.classList.add("pop"); $("goal").classList.add("shake"); $("crowd").classList.add("cheer");
       sndGoal(); confetti(160); big("GOAL!!! ⚽"); hero.classList.add("jump");
-      stars++; $("stars").textContent = "⭐ " + stars;
+      if (firstTry) { stars++; combo++; bestCombo = Math.max(bestCombo, combo); }
+      const pts = 100 * Math.max(1, combo) * (lvl + 1);
+      score += pts; $("score").textContent = "🏅 " + score; $("stars").textContent = "⭐ " + stars;
+      floatText("+" + pts, tx, ty);
+      drawCombo(); if (combo >= 2) setTimeout(() => big("🔥 COMBO x" + combo), 1500);
       speak("Goal! " + p.expect + "! Brilliant!");
     }, 550);
     setTimeout(() => { $("goal").classList.remove("shake"); $("crowd").classList.remove("cheer"); hero.classList.remove("jump"); next(); }, 3200);
@@ -260,6 +329,7 @@ function kick(t) {
     keeperTo(parseFloat(tx), parseFloat(ty) + 4, parseFloat(tx) < 50 ? -30 : 30); // keeper saves it
     setTimeout(() => {
       sndSave(); t.el.classList.add("used"); hero.classList.add("dizzy");
+      firstTry = false; combo = 0; drawCombo();
       say("Saved! Try again! 😜"); speak("Saved! Try again!");
       ball.classList.remove("fly"); ball.style.left = parseFloat(tx) < 50 ? "8%" : "92%"; ball.style.top = "70%";
     }, 550);
@@ -268,15 +338,20 @@ function kick(t) {
 }
 
 function next() {
+  if (phase === "start") return;
   idx++;
   if (idx < PROBLEMS.length) return startRun();
   busy = true; sndWin(); confetti(400); setTimeout(() => confetti(300), 800);
-  $("endStars").textContent = "⭐".repeat(stars) + `  ${stars} goals!`;
+  $("endStars").textContent = "⭐".repeat(stars) + `  ${stars} of ${PROBLEMS.length} first-time goals!`;
+  const best = Math.max(score, +(localStorage.getItem("pm-best") || 0)); localStorage.setItem("pm-best", best);
+  $("endInfo").textContent = `🏅 ${score} points · 🔥 best combo x${bestCombo} · record ${best}`;
+  $("harderBtn").classList.toggle("hidden", lvl >= 2);
   $("endScreen").classList.remove("hidden");
   speak("You did it, Alexander! You are a maths champion!");
 }
 
 // ---- main loop: targets move, keeper sways, confetti ----
+const elKeeper = $("keeper"), elTimer = $("timer");
 let last = performance.now();
 (function loop(now){
   const dt = (now - last) / 1000; last = now;
@@ -284,22 +359,26 @@ let last = performance.now();
     clock += dt;
     if (phase === "run") runStep(Math.min(dt, .1));
     targets.forEach(t => { if (!t.el.classList.contains("pop")) { t.el.style.left = (t.x + Math.sin(clock*TARGET_SPEED*2 + t.ph) * 8) + "%"; t.el.style.top = t.y + "%"; } });
-    if (!busy) { const k = $("keeper"); k.style.left = (50 + Math.sin(clock*1.5) * 10) + "%"; }
-    if (!busy) {
+    if (!busy) elKeeper.style.left = (50 + Math.sin(clock*1.5) * 10) + "%";
+    if (!busy && phase === "kick") {
       timeLeft = Math.max(0, timeLeft - dt);
       const pct = timeLeft / TIME_LIMIT * 100;
-      $("timer").style.width = pct + "%";
-      $("timer").style.background = pct > 50 ? "#22c55e" : pct > 20 ? "#facc15" : "#ef4444";
+      elTimer.style.width = pct + "%";
+      elTimer.style.background = pct > 50 ? "#22c55e" : pct > 20 ? "#facc15" : "#ef4444";
       if (timeLeft === 0) {
-        const s = PROBLEMS[idx].sum.join(" ");
-        $("hint").textContent = "Hint: " + s + " = ?"; $("hint").style.display = "block";
-        say("Take your time! Here's a hint 💡", 2500);
-        speak("Take your time! Here is a hint. " + s.replace(/-/g, "take away").replace(/\+/g, "plus"));
+        const pr = PROBLEMS[idx];
+        if (pr.sum) {
+          const s = pr.sum.join(" ");
+          $("hint").textContent = "Hint: " + s + " = ?"; $("hint").style.display = "block";
+          speak("Take your time! Here is a hint. " + s.replace(/-/g, "take away").replace(/\+/g, "plus"));
+        }
+        say("Take your time! 💡", 2500);
         timeLeft = TIME_LIMIT;
       }
     }
   }
-  cx.clearRect(0,0,cv.width,cv.height); bits = bits.filter(b => b.y < cv.height+20);
+  if (bits.length || confetti.dirty) { cx.clearRect(0,0,cv.width,cv.height); confetti.dirty = bits.length > 0; }
+  bits = bits.filter(b => b.y < cv.height+20);
   bits.forEach(b => { b.x+=b.vx; b.y+=b.vy; b.a+=.1; cx.fillStyle=b.c; cx.save(); cx.translate(b.x,b.y); cx.rotate(b.a); cx.fillRect(-6,-3,12,6); cx.restore(); });
   requestAnimationFrame(loop);
 })(last);
@@ -310,12 +389,18 @@ function setPause(on) {
   $("pauseBtn").textContent = on ? "▶ Resume" : "⏸ Pause";
   if (on && "speechSynthesis" in window) speechSynthesis.cancel();
 }
-$("pauseBtn").onclick = () => setPause(!paused);
+$("pauseBtn").onclick = () => { if (phase !== "start") setPause(!paused); };
+addEventListener("keydown", e => { if ((e.key === "p" || e.key === "P" || e.key === "Escape") && phase !== "start" && $("endScreen").classList.contains("hidden")) setPause(!paused); });
+$("muteBtn").onclick = () => { soundOn = !soundOn; localStorage.setItem("mg-sound", soundOn ? "1" : "0"); drawSound(); if (!soundOn && "speechSynthesis" in window) speechSynthesis.cancel(); };
+function toMenu() { setPause(false); busy = true; phase = "start"; targets.forEach(t => t.el.remove()); targets = []; defs.forEach(d => d.el.remove()); defs = [];
+  $("pitch").classList.remove("running"); $("hero").classList.remove("run"); $("endScreen").classList.add("hidden"); drawMenu(); $("startScreen").classList.remove("hidden"); }
+$("menuBtn").onclick = toMenu; $("endMenuBtn").onclick = toMenu;
+$("harderBtn").onclick = () => { lvl = Math.min(2, lvl + 1); localStorage.setItem("pm-level", lvl); $("endScreen").classList.add("hidden"); newMatch(); startRun(); };
 $("resumeBtn").onclick = () => setPause(false);
-$("speakBtn").onclick = () => speak(PROBLEMS[idx].text);
-$("startBtn").onclick = () => { $("startScreen").classList.add("hidden"); tone(660,0,.15); startRun(); };
-$("againBtn").onclick = () => { idx = 0; stars = 0; $("stars").textContent = "⭐ 0"; $("endScreen").classList.add("hidden"); startRun(); };
-resetBall(); keeperTo(50, 38);
+$("speakBtn").onclick = () => { if (PROBLEMS[idx]) speak(PROBLEMS[idx].text.replace("−", "minus").replace("×", "times").replace("÷", "divided by").replace("= ?", ""), true); };
+$("startBtn").onclick = () => { $("startScreen").classList.add("hidden"); tone(660,0,.15); newMatch(); startRun(); };
+$("againBtn").onclick = () => { $("endScreen").classList.add("hidden"); newMatch(); startRun(); };
+resetBall(); keeperTo(50, 38); drawMenu(); drawSound();
 </script>
 </body>
 </html>
