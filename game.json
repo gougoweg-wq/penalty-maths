@@ -1,0 +1,23 @@
+{
+  "id": "penalty-maths",
+  "title_ru": "Пенальти Александра",
+  "title_en": "Alexander's Penalty Maths",
+  "topics": [
+    "word",
+    "add",
+    "sub",
+    "mul",
+    "div",
+    "mix",
+    "frac",
+    "pct",
+    "eq"
+  ],
+  "difficulties": [
+    "easy",
+    "medium",
+    "hard"
+  ],
+  "thumbnail": "thumb.webp",
+  "entry": "index.html"
+}
