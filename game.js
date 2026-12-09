@@ -1,6 +1,7 @@
 // Alexander's Penalty Maths — a penalty shoot-out where the maths IS the aim:
 // your kicks must hit the target with the right answer, and as keeper you dive to the answer the rival shoots at.
 import { makeProblem, TOPIC_IDS } from './gen.js';
+import { rampOrder } from './mathcore.js';
 
 const GAME = 'penalty-maths';
 const $ = id => document.getElementById(id);
@@ -132,10 +133,14 @@ function renderBG(w, h) {
   g.fillStyle = '#141414'; g.fillRect(0, horizon, w, boards - horizon);
   g.font = `700 ${22 * scale}px Oswald, Impact, sans-serif`; g.textBaseline = 'middle';
   const ads = lang === 'ru' ? ['ПЕНАЛЬТИ', '×  ÷  +  −', 'АЛЕКСАНДР 7', '%  ½  x'] : ['PENALTY MATHS', '×  ÷  +  −', 'ALEXANDER 7', '%  ½  x'];
-  for (let x = offX - 200 * scale, i = 0; x < w; x += 260 * scale, i++) {
-    g.fillStyle = i % 2 ? '#c8202b' : '#f2eee3'; g.fillRect(x, horizon + 4 * scale, 250 * scale, boards - horizon - 8 * scale);
-    g.fillStyle = i % 2 ? '#fff' : '#141414'; g.fillText(ads[((i % 4) + 4) % 4], x + 14 * scale, (horizon + boards) / 2);
-  }
+  // boards run outwards from the goal so the goal frame never hides their text; behind the goal: plain boards
+  const bw = 250 * scale, bh = boards - horizon - 8 * scale, by = horizon + 4 * scale, my = (horizon + boards) / 2;
+  g.fillStyle = '#2a2a2a'; g.fillRect(offX + 360 * scale, by, 560 * scale, bh);
+  g.textAlign = 'center';
+  const board = (x, i) => { g.fillStyle = i % 2 ? '#c8202b' : '#f2eee3'; g.fillRect(x, by, bw, bh); g.fillStyle = i % 2 ? '#fff' : '#141414'; g.fillText(ads[i % 4], x + bw / 2, my); };
+  for (let x = offX + 350 * scale - bw, i = 0; x + bw > 0; x -= 260 * scale, i++) board(x, i);
+  for (let x = offX + 930 * scale, i = 2; x < w; x += 260 * scale, i++) board(x, i);
+  g.textAlign = 'left';
   // pitch with perspective mowing stripes
   const vx = offX + 640 * scale, vy = offY - 900 * scale;
   g.fillStyle = '#1c5a33'; g.fillRect(0, boards, w, h - boards);
@@ -186,6 +191,8 @@ function newMatch() {
   const d = LEVELS.indexOf(level);
   const stage = cupStage();
   st = { d, stage, kick: 0, goalsA: 0, goalsB: 0, tallyA: [], tallyB: [], correct: 0, total: 0, streak: 0, best: 0, pts: 0, sudden: false };
+  // 5+5 kicks plus sudden death (max 16): easier numbers first, harder later
+  st.pool = rampOrder(Array.from({ length: 16 }, () => makeProblem(topic, d, lang)));
   phase = 'ready'; paused = false;
   $('menu').hidden = true; $('end').hidden = true; $('pause').hidden = true;
   ['bug', 'stage', 'tools', 'lower'].forEach(id => $(id).hidden = false);
@@ -197,7 +204,7 @@ function cupStage() { return Math.min(STAGES - 1, store.get('cup', {})[cupKey()]
 
 function nextKick() {
   const attack = st.kick % 2 === 0;
-  st.p = makeProblem(topic, st.d, lang);
+  st.p = st.pool.shift() || makeProblem(topic, st.d, lang);
   st.attack = attack; st.tries = 0;
   keySel = -1; hover = -1;
   ball.x = SPOT.x; ball.y = SPOT.y; ball.r = 15; ball.hidden = false; ball.sq = 1;
@@ -526,7 +533,7 @@ function drawSound() {
   $('bSound2').innerHTML = soundOn ? t.soundOn : t.soundOff;
 }
 function drawMenu() {
-  const t = T(); document.documentElement.lang = lang;
+  const t = T(); document.documentElement.lang = lang; document.title = lang === 'ru' ? 'Пенальти Александра' : "Alexander's Penalty Maths";
   $('mKick').textContent = t.kick; $('mT1').textContent = t.t1; $('mT2').textContent = t.t2; $('mT3').textContent = t.t3; $('mHow').textContent = t.how;
   $('mCup').textContent = `${t.cup} · ${t.topics[topic]} · ${t.lv[LEVELS.indexOf(level)][0]}`;
   const stg = cupStage();
